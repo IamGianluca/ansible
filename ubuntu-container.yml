@@ -8,7 +8,8 @@
   tasks:
     - import_tasks: tasks/core-packages.yml
     - import_tasks: tasks/jujutsu.yml
-    - import_tasks: tasks/nvidia.yml
+    # NVIDIA drivers are a host concern: a container has no kernel to load the
+    # module into, and CUDA userland belongs in the image it runs.
     - import_tasks: tasks/zsh.yml
     - import_tasks: tasks/dotfiles_https.yml
     - import_tasks: tasks/tmux.yml
