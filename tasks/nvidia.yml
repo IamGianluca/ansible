@@ -10,7 +10,32 @@
 #
 # CUDA toolkits and runtimes are not installed on the host at all: they live in
 # the container images, so no host upgrade can break a toolchain.
-- name: Remove the NVIDIA CUDA apt repository
+#
+# Order matters: the keyring package owns the signing key *and* the sources
+# file, so removing the package first leaves any surviving CUDA source line
+# unsigned and every later `apt update` fails with NO_PUBKEY -- which ansible
+# reports as "Failed to update apt cache: unknown reason" because python-apt
+# raises on a warning that the apt command line only prints. Drop the sources
+# first, whatever they are called, then the package.
+- name: Find leftover NVIDIA CUDA apt sources
+  become: true
+  ansible.builtin.find:
+    paths: /etc/apt/sources.list.d
+    patterns:
+      - 'cuda*.list'
+      - 'cuda*.sources'
+  register: cuda_apt_sources
+
+- name: Remove leftover NVIDIA CUDA apt sources
+  become: true
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ cuda_apt_sources.files }}"
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Remove the CUDA keyring package
   become: true
   ansible.builtin.apt:
     name: cuda-keyring
