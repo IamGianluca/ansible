@@ -1,7 +1,24 @@
+# Install pi (https://pi.dev), the coding agent harness. The official installer
+# owns the install: it unpacks a managed release into ~/.pi/agent/install and
+# links the `pi` launcher into a directory that is on PATH, so no npm global
+# prefix is involved and `pi update` handles future versions.
+#
+# Ansible's PATH only has system directories, and the installer then falls back
+# to ~/.pi/agent/bin — which no shell reads, the reason a `pi` installed this
+# way is not found. ~/.local/bin is on PATH for the user's shell (the dotfiles
+# source ~/.local/bin/env), so offer it first; the npm prefix from .npmrc stays
+# on PATH so the installer migrates a pi left behind by the old
+# `npm install -g` task instead of leaving it to shadow the managed launcher.
 - name: Install pi.dev
   ansible.builtin.shell:
     cmd: |
+      set -o pipefail
+      # The installer needs Node.js >= 22.19 and npm, both provided by nvm.
       export NVM_DIR="{{ ansible_facts['env']['HOME'] }}/.nvm"
       \. "$NVM_DIR/nvm.sh"
-      npm install -g @earendil-works/pi-coding-agent
-    creates: "{{ ansible_facts['env']['HOME'] }}/.local/npm/lib/node_modules/@earendil-works/pi-coding-agent"
+      curl -fsSL https://pi.dev/install.sh | sh
+    creates: "{{ ansible_facts['env']['HOME'] }}/.pi/agent/install/managed-install.json"
+  environment:
+    PATH: "{{ ansible_facts['env']['HOME'] }}/.local/bin:{{ ansible_facts['env']['HOME'] }}/.local/npm/bin:{{ ansible_facts['env']['PATH'] }}"
+  args:
+    executable: /bin/bash
