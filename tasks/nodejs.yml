@@ -30,13 +30,22 @@
           fi
       changed_when: false
 
-    - name: Install Node.js LTS
+    # `creates` was the wrong guard here: as soon as ~/.nvm/versions/node
+    # existed, nvm never installed another LTS, so the box stayed on whatever
+    # version the first run happened to pick (this server froze at v20.5.1,
+    # while pi needs >= 22.19 for module.enableCompileCache). nvm's install is
+    # cheap and idempotent, and the default alias is what every shell resolves
+    # `node` through, so point both at the current LTS on every run.
+    - name: Install the latest Node.js LTS
       ansible.builtin.shell:
         cmd: |
           export NVM_DIR="{{ ansible_facts['env']['HOME'] }}/.nvm"
           \. "$NVM_DIR/nvm.sh"
           nvm install --lts
-        creates: "{{ ansible_facts['env']['HOME'] }}/.nvm/versions/node"
+          nvm alias default 'lts/*'
+        executable: /bin/bash
+      register: nvm_lts
+      changed_when: "'is already installed' not in nvm_lts.stderr"
 
     - name: Restore npm prefix in .npmrc
       ansible.builtin.shell:
