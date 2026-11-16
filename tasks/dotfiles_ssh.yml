@@ -1,18 +1,22 @@
-- name: Check for SSH key
-  ansible.builtin.stat:
-    path: "{{ lookup('env', 'HOME') }}/.ssh/id_rsa"
-  register: ssh_key
+# Any private key counts: guessing id_rsa skipped the dotfiles install on hosts
+# that only carry an ed25519 key.
+- name: Find the user's SSH private keys
+  ansible.builtin.find:
+    paths: "{{ ansible_facts['env']['HOME'] }}/.ssh"
+    patterns: 'id_*'
+    excludes: '*.pub'
+  register: ssh_keys
 
 - name: Clone .dotfiles
   ansible.builtin.include_tasks: jj_repo.yml
   vars:
     jj_repo_url: 'git@github.com:IamGianluca/dotfiles.git'
-    jj_repo_dest: "{{ lookup('env', 'HOME') }}/.dotfiles"
+    jj_repo_dest: "{{ ansible_facts['env']['HOME'] }}/.dotfiles"
     # Never auto-update: the dotfiles repo is a jj repo we work in directly
     # (commits and WIP). jj's update would reset the tree to the branch tip,
     # leaving WIP only in snapshot commits. Updates happen manually with jj.
     jj_repo_update: false
-  when: ssh_key.stat.exists
+  when: ssh_keys.matched | int > 0
 
 - name: Install dotfiles
   ansible.builtin.shell: cd $HOME/.dotfiles && ./install
@@ -21,7 +25,7 @@
   # We need to ignore errors because the script returns exit code 1
   # even when it completes most tasks successfully with only some links missing
   failed_when: false
-  when: ssh_key.stat.exists
+  when: ssh_keys.matched | int > 0
 
 - name: Display dotfiles installation results
   ansible.builtin.debug:

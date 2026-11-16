@@ -23,4 +23,4 @@
   ansible.builtin.include_tasks: jj_repo.yml
   vars:
     jj_repo_url: 'https://github.com/tmux-plugins/tpm'
-    jj_repo_dest: "{{ lookup('env', 'HOME') }}/.tmux/plugins/tpm"
+    jj_repo_dest: "{{ ansible_facts['env']['HOME'] }}/.tmux/plugins/tpm"

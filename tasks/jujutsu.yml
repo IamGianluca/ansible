@@ -34,6 +34,7 @@
     # Run outside any jj repo: jj resolves the cwd's repo config on every
     # invocation including --version. With become, an invocation inside the
     # user's repos would create root-owned files there (config-id).
+    chdir: /tmp
 
 - name: Install jujutsu (jj)
   community.general.homebrew:

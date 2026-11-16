@@ -103,7 +103,8 @@
           nvm alias default 'lts/*'
         executable: /bin/bash
       register: nvm_lts
-      changed_when: "'is already installed' not in nvm_lts.stderr"
+      # nvm reports an existing version on stdout, not stderr.
+      changed_when: "'is already installed' not in nvm_lts.stdout and 'is already installed' not in nvm_lts.stderr"
 
     - name: Restore npm prefix in .npmrc
       ansible.builtin.shell:
