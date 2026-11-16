@@ -62,16 +62,9 @@
   ansible.builtin.apt:
     name: ['ripgrep', 'fd-find']
 
-- name: Find fdfind path
-  ansible.builtin.command: which fdfind
-  register: fdfind_path
-  changed_when: false
-
-- name: Create fd symlink (fd-find installs as fdfind on Debian/Ubuntu)
-  ansible.builtin.file:
-    src: "{{ fdfind_path.stdout }}"
-    dest: ~/.local/bin/fd
-    state: link
+# The fd symlink (~/.local/bin/fd) is created by core-packages.yml, which every
+# playbook imports before this one; duplicating it here only risked the two
+# copies drifting apart.
 
 - name: Install tree-sitter-cli for nvim-treesitter (requires Cargo)
   community.general.cargo:
