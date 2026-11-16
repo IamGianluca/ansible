@@ -39,7 +39,7 @@ make pull              # ansible-pull from main branch
 Dry-run a playbook before committing:
 
 ```bash
-PLAYBOOK=<playbook name> make dry-run
+PLAYBOOK=<playbook name> make dry-run-ubuntu
 ```
 
 Test in a disposable container (requires Docker):
