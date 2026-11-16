@@ -8,10 +8,13 @@
     - zsh
     - packages
 
-- name: Get user's current shell
-  shell: echo $SHELL
-  register: current_shell
+# $SHELL is the environment of the ansible connection, not the user's passwd
+# entry, so it keeps reporting the old shell on the run that changes it.
+- name: Get user's current login shell
+  ansible.builtin.command: getent passwd {{ ansible_facts['user_id'] }}
+  register: user_passwd
   changed_when: false
+  check_mode: false
   tags:
     - zsh
     - shell
@@ -21,7 +24,7 @@
   user:
     name: "{{ ansible_facts['user_id'] }}"
     shell: /bin/zsh
-  when: current_shell.stdout != '/bin/zsh'
+  when: user_passwd.stdout_lines[0].split(':')[6] != '/bin/zsh'
   tags:
     - zsh
     - shell

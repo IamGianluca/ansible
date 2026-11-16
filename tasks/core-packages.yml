@@ -67,23 +67,31 @@
   ansible.builtin.command: which batcat
   register: batcat_path
   changed_when: false
+  # command is skipped in check mode, leaving stdout undefined and failing the
+  # symlink below; the lookup is read-only, so run it anyway.
+  check_mode: false
+  failed_when: false
 
 - name: Create bat symlink (bat package installs as batcat on Debian/Ubuntu)
   ansible.builtin.file:
     src: "{{ batcat_path.stdout }}"
     dest: ~/.local/bin/bat
     state: link
+  when: batcat_path.rc == 0
 
 - name: Find fd binary path
   ansible.builtin.command: which fdfind
   register: fdfind_path
   changed_when: false
+  check_mode: false
+  failed_when: false
 
 - name: Create fd symlink (fd-find package installs as fdfind on Debian/Ubuntu)
   ansible.builtin.file:
     src: "{{ fdfind_path.stdout }}"
     dest: ~/.local/bin/fd
     state: link
+  when: fdfind_path.rc == 0
 
 - name: Install performance & profiling tools
   become: true
