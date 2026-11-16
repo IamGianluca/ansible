@@ -1,10 +1,63 @@
-- name: Add tlp repository from PPA and install its signing key 
+# The linrunner PPA ships a TLP newer than Ubuntu's. deb822_repository does not
+# understand the `ppa:` shorthand apt_repository had (it neither expands the URI
+# nor fetches the key), so both are spelled out here. Fingerprint comes from
+# https://api.launchpad.net/devel/~linrunner/+archive/ubuntu/tlp
+- name: Add tlp PPA signing key
   become: true
-  ansible.builtin.apt_repository:
-    repo: ppa:linrunner/tlp
+  ansible.builtin.get_url:
+    url: "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x2042F03C5FABD0BA2CED40412B3F92F902D65EFF"
+    dest: /usr/share/keyrings/tlp-ppa.asc
+    mode: '0644'
+
+# apt_repository wrote "ppa_linrunner_tlp_noble.list" into sources.list.d and
+# imported the key into trusted.gpg.d (apt trusts it for every repository, not
+# just this one). Both are leftovers: a .list beside the .sources added below
+# configures the same repository twice, which apt reports on every update.
+# Sweep anything naming the PPA before the new file goes in; the file
+# deb822_repository manages is excluded so a rerun does not delete it.
+- name: Find pre-deb822 tlp PPA apt sources
+  become: true
+  ansible.builtin.find:
+    paths: /etc/apt/sources.list.d
+    patterns:
+      - '*linrunner*'
+      - '*tlp*'
+  register: tlp_repo_legacy
+
+- name: Find pre-deb822 tlp PPA signing keys
+  become: true
+  ansible.builtin.find:
+    paths: /etc/apt/trusted.gpg.d
+    patterns:
+      - '*linrunner*'
+      - '*tlp*'
+  register: tlp_key_legacy
+
+- name: Remove pre-deb822 tlp PPA apt sources and signing keys
+  become: true
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ tlp_repo_legacy.files | map(attribute='path') | list
+            + tlp_key_legacy.files | map(attribute='path') | list }}"
+  when: item != '/etc/apt/sources.list.d/tlp-ppa.sources'
+
+- name: Add tlp PPA repository
+  become: true
+  ansible.builtin.deb822_repository:
+    name: tlp-ppa
+    types: deb
+    uris: https://ppa.launchpadcontent.net/linrunner/tlp/ubuntu/
+    suites: "{{ ansible_facts['distribution_release'] }}"
+    components: main
+    signed_by: /usr/share/keyrings/tlp-ppa.asc
+    state: present
 
 - name: Install tlp
   become: true
   ansible.builtin.apt:
     name: ['tlp', 'tlp-rdw']
-    update_cache: yes
+    state: present
+    # deb822_repository does not refresh the cache, unlike apt_repository's
+    # update_cache, so the PPA added above is only visible to apt from here.
+    update_cache: true

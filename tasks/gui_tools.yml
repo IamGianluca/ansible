@@ -21,16 +21,114 @@
     dest: /usr/share/keyrings/brave-browser-archive-keyring.gpg
     mode: '0644'
 
+# apt_repository wrote "brave-browser-release.list". A .list beside the .sources
+# added below configures the same repository twice; apt reports that on every
+# update. The module compares source lines with their [options] intact, so a
+# hand-added arch= on that line also made it re-append rather than replace.
+# Sweep the old file before the new one goes in; the managed .sources path is
+# excluded so a rerun does not delete it.
+- name: Find pre-deb822 Brave apt sources
+  become: true
+  ansible.builtin.find:
+    paths: /etc/apt/sources.list.d
+    patterns: '*brave*'
+  register: brave_repo_legacy
+
+- name: Remove pre-deb822 Brave apt sources
+  become: true
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ brave_repo_legacy.files | map(attribute='path') | list }}"
+  when: item != '/etc/apt/sources.list.d/brave-browser-release.sources'
+
 - name: Add Brave browser repository
   become: true
-  ansible.builtin.apt_repository:
-    repo: deb [signed-by=/usr/share/keyrings/brave-browser-archive-keyring.gpg] https://brave-browser-apt-release.s3.brave.com/ stable main
+  ansible.builtin.deb822_repository:
+    name: brave-browser-release
+    types: deb
+    uris: https://brave-browser-apt-release.s3.brave.com/
+    suites: stable
+    components: main
+    # The repository ships amd64 only; without this apt also asks for i386 and
+    # warns that the architecture is unsupported.
+    architectures: amd64
+    signed_by: /usr/share/keyrings/brave-browser-archive-keyring.gpg
     state: present
-    filename: brave-browser-release
 
 - name: Install Brave browser
   become: true
   ansible.builtin.apt:
     name: brave-browser
-    update_cache: yes
     state: present
+    # deb822_repository does not refresh the cache, unlike apt_repository's
+    # update_cache, so the repo added above is only visible to apt from here.
+    update_cache: true
+
+# The claude-desktop package writes its own repo entry (claude-desktop.list)
+# and keyring, but it steps aside when another apt source already names the
+# repository: its postinst's repo_registered_elsewhere() matches a deb822
+# stanza's URIs, so it deletes its own file and leaves this one alone. That
+# makes managing the repository here stable across package upgrades.
+- name: Add Claude Desktop signing key
+  become: true
+  ansible.builtin.get_url:
+    url: "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE"
+    dest: /usr/share/keyrings/claude-desktop.asc
+    mode: '0644'
+
+- name: Find pre-deb822 Claude Desktop apt sources
+  become: true
+  ansible.builtin.find:
+    paths: /etc/apt/sources.list.d
+    patterns: '*claude*'
+  register: claude_repo_legacy
+
+- name: Remove pre-deb822 Claude Desktop apt sources
+  become: true
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ claude_repo_legacy.files | map(attribute='path') | list }}"
+  when: item != '/etc/apt/sources.list.d/claude-desktop.sources'
+
+- name: Add Claude Desktop repository
+  become: true
+  ansible.builtin.deb822_repository:
+    name: claude-desktop
+    types: deb
+    uris: https://downloads.claude.ai/claude-desktop/apt/stable
+    suites: stable
+    components: main
+    # The repo indexes amd64 and arm64 only; without this apt warns about
+    # i386 on every update.
+    architectures:
+      - amd64
+      - arm64
+    signed_by: /usr/share/keyrings/claude-desktop.asc
+    state: present
+
+- name: Install Claude Desktop
+  become: true
+  ansible.builtin.apt:
+    name: claude-desktop
+    state: present
+    # deb822_repository does not refresh the cache, unlike apt_repository's
+    # update_cache, so the repo added above is only visible to apt from here.
+    update_cache: true
+
+# Chrome's package owns /etc/apt/sources.list.d/google-chrome.sources and the
+# google-chrome.gpg keyring, and its postinst rewrites that file on every
+# upgrade. Configuring the repository here would be reverted by the next
+# upgrade and, if both files existed, configured twice. Installing Google's
+# .deb once lets the package register its repo; apt keeps it current after.
+- name: Check whether Google Chrome is installed
+  ansible.builtin.stat:
+    path: /usr/bin/google-chrome-stable
+  register: google_chrome
+
+- name: Install Google Chrome
+  become: true
+  ansible.builtin.apt:
+    deb: https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+  when: not google_chrome.stat.exists

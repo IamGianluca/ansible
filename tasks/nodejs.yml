@@ -1,5 +1,63 @@
 # Install Node.js on all systems: nvm-based LTS on Debian/Ubuntu and Arch,
 # the Homebrew formula on macOS.
+#
+# Debian/Ubuntu also get the distro package from NodeSource: the shell runs the
+# nvm LTS (it puts itself first on PATH), while /usr/bin/node — what systemd
+# units and root shells resolve — has to come from the package manager. The
+# repo stays on the 22.x line the box has tracked since it was set up; nvm
+# follows the current LTS, so the two are deliberately different versions.
+- name: Install the distro Node.js from NodeSource
+  block:
+    - name: Add NodeSource signing key
+      become: true
+      ansible.builtin.get_url:
+        url: https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key
+        dest: /usr/share/keyrings/nodesource.asc
+        mode: '0644'
+
+    # apt_repository wrote "nodesource.list". A .list beside the .sources added
+    # below configures the repository twice, so sweep it before the new file
+    # goes in; the managed .sources path is excluded so a rerun keeps it.
+    - name: Find pre-deb822 NodeSource apt sources
+      become: true
+      ansible.builtin.find:
+        paths: /etc/apt/sources.list.d
+        patterns:
+          - '*nodejs*'
+          - '*nodesource*'
+      register: nodesource_repo_legacy
+
+    - name: Remove pre-deb822 NodeSource apt sources
+      become: true
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop: "{{ nodesource_repo_legacy.files | map(attribute='path') | list }}"
+      when: item != '/etc/apt/sources.list.d/nodejs.sources'
+
+    - name: Add NodeSource apt repository
+      become: true
+      ansible.builtin.deb822_repository:
+        name: nodejs
+        types: deb
+        uris: https://deb.nodesource.com/node_22.x
+        suites: nodistro
+        components: main
+        # The repo ships amd64 and arm64; without this apt also asks for i386.
+        architectures: amd64
+        signed_by: /usr/share/keyrings/nodesource.asc
+        state: present
+
+    - name: Install Node.js from NodeSource
+      become: true
+      ansible.builtin.apt:
+        name: nodejs
+        state: present
+        # deb822_repository does not refresh the cache, unlike apt_repository's
+        # update_cache, so the repo added above is only visible to apt here.
+        update_cache: true
+  when: ansible_facts['os_family'] == "Debian"
+
 - name: Install Node.js via nvm
   block:
     - name: Download nvm installer
