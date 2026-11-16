@@ -9,11 +9,46 @@
   ansible.builtin.apt:
     name: ['libx11-dev', 'libxft-dev', 'libxinerama-dev']
 
-- name: Build dwm-flexipatch
+# Earlier versions of these tasks ran `make clean install` under become, which
+# left root-owned objects and binaries inside the user's clones; a build as the
+# user cannot overwrite them. Take them back. find cannot filter by owner, so
+# this is a shell one-liner; it prunes hidden directories so .jj/.git metadata
+# is never touched, and tolerates a clone the playbook has not made yet.
+- name: Find root-owned files in the dwm clones
+  ansible.builtin.shell: |
+    find {{ ansible_facts['user_dir'] }}/git/dwm-flexipatch \
+         {{ ansible_facts['user_dir'] }}/git/dmenu-flexipatch \
+         {{ ansible_facts['user_dir'] }}/git/dwmblocks-async \
+         \( -name .git -o -name .jj \) -prune -o -user root -print 2>/dev/null || true
+  register: root_owned_builds
+  changed_when: false
+  # shell is skipped in check mode, leaving stdout undefined and failing the
+  # chown loop below; find is read-only, so run it anyway.
+  check_mode: false
+
+- name: Take back root-owned build artifacts
   become: true
-  command: make clean install 
+  ansible.builtin.file:
+    path: "{{ item }}"
+    owner: "{{ ansible_facts['user_id'] }}"
+    group: "{{ ansible_facts['user_id'] }}"
+  loop: "{{ root_owned_builds.stdout_lines }}"
+
+# Compile as the user: make under become would leave root-owned objects in the
+# clone again. Only the copy into /usr/local/bin needs root.
+- name: Build dwm-flexipatch
+  ansible.builtin.command: make
   args:
     chdir: "{{ ansible_facts['user_dir'] }}/git/dwm-flexipatch"
+  register: dwm_build
+  changed_when: "'Nothing to be done' not in dwm_build.stdout"
+
+- name: Install dwm-flexipatch
+  become: true
+  ansible.builtin.command: make install
+  args:
+    chdir: "{{ ansible_facts['user_dir'] }}/git/dwm-flexipatch"
+  changed_when: dwm_build.changed
 
 # needed to control and mute volume via XF86 keys
 - name: Install PulseAudio
@@ -44,10 +79,18 @@
     jj_repo_dest: "{{ ansible_facts['user_dir'] }}/git/dmenu-flexipatch"
 
 - name: Build dmenu-flexipatch
-  become: true
-  command: make clean install
+  ansible.builtin.command: make
   args:
     chdir: "{{ ansible_facts['user_dir'] }}/git/dmenu-flexipatch"
+  register: dmenu_build
+  changed_when: "'Nothing to be done' not in dmenu_build.stdout"
+
+- name: Install dmenu-flexipatch
+  become: true
+  ansible.builtin.command: make install
+  args:
+    chdir: "{{ ansible_facts['user_dir'] }}/git/dmenu-flexipatch"
+  changed_when: dmenu_build.changed
 
 - name: Pull dwmblocks-async repository
   ansible.builtin.include_tasks: jj_repo.yml

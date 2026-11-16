@@ -5,7 +5,15 @@
 # into the build. This order prevents the default configuration from 
 # overriding our customized one.
 - name: Build dwmblocks-async
-  become: true
-  command: make install
+  ansible.builtin.command: make
   args:
     chdir: "{{ ansible_facts['user_dir'] }}/git/dwmblocks-async"
+  register: dwmblocks_build
+  changed_when: "'Nothing to be done' not in dwmblocks_build.stdout"
+
+- name: Install dwmblocks-async
+  become: true
+  ansible.builtin.command: make install
+  args:
+    chdir: "{{ ansible_facts['user_dir'] }}/git/dwmblocks-async"
+  changed_when: dwmblocks_build.changed
