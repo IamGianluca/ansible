@@ -5,7 +5,9 @@
 #   which imports the whole history without re-cloning
 # - Update (jj_repo_update, default true): fetch, then move the working copy
 #   to the remote's default branch (like git's fast-forward pull; the branch
-#   name comes from origin/HEAD so it also works for `master` repos)
+#   name comes from origin/HEAD so it also works for `master` repos). The move
+#   only happens when the branch actually moved, so an idle run leaves local
+#   overrides in place instead of resetting them every time.
 #
 # Note: the update step resets the checked-out tree to the branch tip. WIP
 # and commits are always preserved in the repo's history (snapshot commits),
@@ -42,7 +44,15 @@
       # Converted repos have untracked bookmarks; fetch would not move them.
       # Tracking makes future fetches fast-forward the local bookmark.
       "$JJ" -R "{{ jj_repo_dest }}" bookmark track "${BRANCH:-main}" --remote=origin >/dev/null 2>&1
-      "$JJ" -R "{{ jj_repo_dest }}" new "${BRANCH:-main}" >/dev/null
+      # Moving the working copy is what discards local overrides: `jj new`
+      # resets the tree to the tip, so a file the dotfiles install replaced
+      # with a symlink (dwmblocks' config.h) comes back as upstream's file on
+      # every run. The tip only moves on a fetch, so reset only when the
+      # working copy is not already sitting on it.
+      TIP=$("$JJ" -R "{{ jj_repo_dest }}" log -r "${BRANCH:-main}" --no-graph -T 'commit_id')
+      if [ "$("$JJ" -R "{{ jj_repo_dest }}" log -r '@-' --no-graph -T 'commit_id')" != "$TIP" ]; then
+        "$JJ" -R "{{ jj_repo_dest }}" new "${BRANCH:-main}" >/dev/null
+      fi
   args:
     executable: /bin/bash
     # Same as above: run outside any jj repo so -R is unambiguous.
