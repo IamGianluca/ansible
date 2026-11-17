@@ -60,16 +60,26 @@
 
 - name: Install Node.js via nvm
   block:
+    - name: Check whether nvm is installed
+      ansible.builtin.stat:
+        path: "{{ ansible_facts['env']['HOME'] }}/.nvm/nvm.sh"
+      register: nvm_installed
+
+    # Downloaded and deleted on every run before this guard existed: `Install
+    # nvm` skipped on `creates`, but the download and the cleanup still ran,
+    # so a second update pass always reported two changes for nothing.
     - name: Download nvm installer
       ansible.builtin.get_url:
         url: https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.4/install.sh
         dest: "{{ ansible_facts['env']['HOME'] }}/.nvm-install.sh"
         mode: '0755'
+      when: not nvm_installed.stat.exists
 
     - name: Install nvm
       ansible.builtin.shell:
         cmd: "{{ ansible_facts['env']['HOME'] }}/.nvm-install.sh"
         creates: "{{ ansible_facts['env']['HOME'] }}/.nvm/nvm.sh"
+      when: not nvm_installed.stat.exists
 
     - name: Remove nvm installer
       ansible.builtin.file:
