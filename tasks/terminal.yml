@@ -1,5 +1,6 @@
-# Install the Ghostty terminal emulator and the Hack Nerd Font on all systems.
-# Ghostty ships no fonts, so the font comes from each OS: the font-hack-nerd-font
+# Install the Ghostty terminal emulator on Linux and the Hack Nerd Font on all
+# systems (macOS uses Rex instead of Ghostty, see rex.yml). Ghostty ships no
+# fonts, so the font comes from each OS: the font-hack-nerd-font
 # cask on macOS, the ttf-hack-nerd package on Arch. Ubuntu has no nerd-font
 # package, so the font is extracted from the nerd-fonts release archive into
 # ~/.local/share/fonts.
@@ -17,12 +18,6 @@
     name: ghostty
     state: present
   when: ansible_facts['os_family'] == "Archlinux"
-
-- name: Install Ghostty terminal emulator
-  community.general.homebrew:
-    name: ghostty
-    state: present
-  when: ansible_facts['os_family'] == "Darwin"
 
 - name: Install Hack Nerd Font (Ubuntu)
   block:

@@ -19,7 +19,7 @@
         update_homebrew: true
   tasks:
     - import_tasks: tasks/macos_productivity_tools.yml
-    - import_tasks: tasks/tmux.yml
+    - import_tasks: tasks/rex.yml
     - import_tasks: tasks/terminal.yml
     - import_tasks: tasks/rust.yml
     - import_tasks: tasks/jujutsu.yml

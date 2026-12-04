@@ -8,7 +8,7 @@ Ansible playbooks for setting up personal environments.
 | `ubuntu-server.yml` | Ubuntu Server | Core packages, Docker, NVIDIA 580 driver from Ubuntu's signed prebuilt modules + Container Toolkit, zsh, tmux, neovim, dev toolchains, nvtop, jj |
 | `ubuntu-container.yml` | Ubuntu Docker | Core packages, zsh, tmux, neovim, nodejs |
 | `arch-local.yml` | Arch Desktop (laptop) | Core packages, paru (AUR), Docker, GUI tools, dwm, ghostty, zsh, tmux, neovim, dev toolchains |
-| `macos.yml` | macOS Desktop | Homebrew packages, ghostty, tmux, neovim, dev toolchains |
+| `macos.yml` | macOS Desktop | Homebrew packages, Rex, neovim, dev toolchains |
 
 ## Usage
 

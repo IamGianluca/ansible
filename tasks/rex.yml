@@ -1,0 +1,7 @@
+# Install Rex (terminal and multiplexer) on macOS. The rex-app cask installs the
+# same DMG as https://www.superlogical.com/rex/download and links the `rex` CLI
+# into the Homebrew prefix.
+- name: Install Rex
+  community.general.homebrew_cask:
+    name: rex-app
+    state: present
