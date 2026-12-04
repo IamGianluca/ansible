@@ -20,7 +20,7 @@
       - fd
       - eza
       - zoxide
-      - tldr
+      - tlrc  # official tldr-pages client; the tldr formula is disabled
     state: present
 
 - name: Install file transfer and clipboard utilities
