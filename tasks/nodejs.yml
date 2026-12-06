@@ -63,6 +63,37 @@
       # nvm reports an existing version on stdout, not stderr.
       changed_when: "'is already installed' not in nvm_lts.stdout and 'is already installed' not in nvm_lts.stderr"
 
+    # nvm keeps every version it has ever installed, so each LTS release adds
+    # a full node/npm tree and nothing removes the old one. Keep only what the
+    # `default` alias resolves to, which the previous task just pointed at
+    # the current LTS; another project that needs an older version can still
+    # ask nvm for it, and nvm installs it on demand.
+    - name: Remove superseded Node.js versions
+      ansible.builtin.shell:
+        cmd: |
+          set -e
+          export NVM_DIR="{{ ansible_facts['env']['HOME'] }}/.nvm"
+          \. "$NVM_DIR/nvm.sh"
+          CURRENT=$(nvm version default)
+          case "$CURRENT" in
+            v*) ;;
+            *) echo "cannot resolve the default node version" >&2; exit 1 ;;
+          esac
+          # Make the kept version the active one: nvm refuses to uninstall a
+          # version that is currently on PATH.
+          nvm use --silent "$CURRENT"
+          for version_dir in "$NVM_DIR"/versions/node/*; do
+            version=$(basename "$version_dir")
+            if [ "$version" != "$CURRENT" ]; then
+              nvm uninstall "$version"
+              # `nvm uninstall` leaves the downloaded tarball behind.
+              rm -rf "$NVM_DIR"/.cache/bin/node-"$version"-*
+            fi
+          done
+        executable: /bin/bash
+      register: nvm_prune
+      changed_when: "'Uninstalled node' in nvm_prune.stdout"
+
     - name: Restore npm prefix in .npmrc
       ansible.builtin.shell:
         cmd: |
