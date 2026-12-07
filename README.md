@@ -28,7 +28,7 @@ ansible-pull -U https://github.com/iamgianluca/ansible.git macos.yml            
 
 ```bash
 make playbook-ubuntu   # run ubuntu-local.yml with --ask-become-pass
-make pull              # ansible-pull from main branch
+make pull              # ansible-pull ubuntu-local.yml from main (PLAYBOOK= to change)
 ```
 
 ## Development

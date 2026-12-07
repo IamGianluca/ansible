@@ -29,10 +29,12 @@ restart-ubuntu:
 stop:
 	docker kill $(IMAGE)
 
-pull:
-	ansible-pull -U https://github.com/iamgianluca/ansible.git -C $(BRANCH) --ask-become-pass
-
 PLAYBOOK?=ubuntu-local.yml
+
+# ansible-pull only falls back to local.yml or <hostname>.yml when no playbook
+# is named, and this repo has neither, so always pass one.
+pull:
+	ansible-pull -U https://github.com/iamgianluca/ansible.git -C $(BRANCH) $(PLAYBOOK) --ask-become-pass
 
 playbook-ubuntu:
 	ansible-playbook $(PLAYBOOK) --ask-become-pass
