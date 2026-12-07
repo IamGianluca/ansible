@@ -1,19 +1,23 @@
 # This playbook is dedicated to MacOS laptop host environments
 - hosts: localhost
   pre_tasks:
-    - name: Check if homebrew is avaiable
-      block:
-        - name: Try using homebrew in check_mode (no changes)
-          homebrew:
-            update_homebrew: true
-          check_mode: true
-        - name: Homebrew available
-          debug:
-            msg: Homebrew is installed
-      rescue:
-        - name: Homebrew not available
-          debug:
-            msg: Homebrew is not installed
+    # Installing Homebrew needs an interactive sudo prompt, so it stays a manual
+    # step. The homebrew modules look in both prefixes rather than on PATH,
+    # which under Ansible often lacks /opt/homebrew/bin; check the same places.
+    - name: Check that Homebrew is installed
+      ansible.builtin.shell: command -v brew || test -x /opt/homebrew/bin/brew || test -x /usr/local/bin/brew
+      register: brew_check
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Stop when Homebrew is missing
+      ansible.builtin.fail:
+        msg: >-
+          Homebrew is not installed. Install it from https://brew.sh, then run
+          this playbook again.
+      when: brew_check.rc != 0
+
     - name: Update homebrew
       community.general.homebrew:
         update_homebrew: true
