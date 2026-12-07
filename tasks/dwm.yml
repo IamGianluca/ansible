@@ -50,11 +50,25 @@
     chdir: "{{ ansible_facts['user_dir'] }}/git/dwm-flexipatch"
   changed_when: dwm_build.changed
 
-# needed to control and mute volume via XF86 keys
-- name: Install PulseAudio
+# Ubuntu 24.04's sound server is PipeWire: pipewire-pulse serves PulseAudio
+# clients and WirePlumber ships wpctl, which the dwm volume keys and the
+# dwm_volume block call. Both come with the desktop install; listing them keeps
+# the keys working on a minimal one.
+- name: Install PipeWire's PulseAudio server and wpctl
+  become: true
+  ansible.builtin.apt:
+    name: ['pipewire-pulse', 'wireplumber']
+    state: present
+
+# This task used to install PulseAudio itself. Nothing in the package stops it
+# sitting beside pipewire-pulse, and the two daemons then compete for the same
+# PulseAudio socket. The task stays so a host provisioned before the switch
+# converges, the way the NodeSource sweep does.
+- name: Remove PulseAudio
   become: true
   ansible.builtin.apt:
     name: ['pulseaudio']
+    state: absent
 
 # needed to control display brightness via XF86 keys
 - name: Install brightnessctl
