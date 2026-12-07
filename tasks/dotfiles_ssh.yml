@@ -7,6 +7,18 @@
     excludes: '*.pub'
   register: ssh_keys
 
+# On a fresh machine github.com is not in known_hosts yet, so the first SSH
+# clone below stops at host key verification. Pin the key GitHub publishes
+# (https://api.github.com/meta, "ssh_keys") rather than trusting whatever
+# ssh-keyscan sees on first contact. If GitHub rotates it, update it here.
+- name: Trust github.com's SSH host key
+  ansible.builtin.known_hosts:
+    name: github.com
+    key: github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
+    path: "{{ ansible_facts['env']['HOME'] }}/.ssh/known_hosts"
+    state: present
+  when: ssh_keys.matched | int > 0
+
 - name: Clone .dotfiles
   ansible.builtin.include_tasks: jj_repo.yml
   vars:
