@@ -35,14 +35,33 @@
     update_cache: true
   register: nvidia_ctk_install
 
+# nvidia-ctk rewrites daemon.json on every run, so neither its exit code nor its
+# output says whether the runtime entry was new. Compare the file before and
+# after instead: that is both the honest change report and the signal Docker
+# needs to be restarted for the runtime to take effect.
+- name: Read Docker daemon config before configuring the NVIDIA runtime
+  become: true
+  ansible.builtin.stat:
+    path: /etc/docker/daemon.json
+  register: docker_daemon_before
+
 - name: Configure NVIDIA container runtime
   become: true
   ansible.builtin.command: nvidia-ctk runtime configure --runtime=docker
-  changed_when: true
+  changed_when: false  # reported by the comparison below
+
+- name: Read Docker daemon config after configuring the NVIDIA runtime
+  become: true
+  ansible.builtin.stat:
+    path: /etc/docker/daemon.json
+  register: docker_daemon_after
 
 - name: Restart Docker
   become: true
   ansible.builtin.systemd:
     name: docker
     state: restarted
-  when: nvidia_ctk_install is changed
+  when: >-
+    nvidia_ctk_install is changed
+    or docker_daemon_before.stat.checksum | default('')
+       != docker_daemon_after.stat.checksum | default('')
