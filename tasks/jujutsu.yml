@@ -1,8 +1,8 @@
 # Install or update jujutsu (jj). Debian/Ubuntu ship no package, so manage
 # the prebuilt binary directly: each run resolves the latest GitHub release
 # and replaces the binary when the installed version differs. No version pin
-# to forget about. (Arch gets the official pacman package; macOS uses the
-# brew formula, upgraded by hand with the rest of brew.)
+# to forget about. (macOS uses the brew formula, upgraded by hand with the
+# rest of brew.)
 - name: Install or update jujutsu (jj) binary
   become: true
   ansible.builtin.shell:

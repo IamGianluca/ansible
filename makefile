@@ -1,6 +1,5 @@
 BRANCH?="main"
 IMAGE="ansible-sandbox"
-IMAGE_ARCH="ansible-sandbox-arch"
 
 install_ansible:
 	sudo apt-add-repository -y ppa:ansible/ansible
@@ -21,20 +20,11 @@ install_docker:
 build-ubuntu:
 	docker build -t $(IMAGE) .
 
-build-arch:
-	docker build -f Dockerfile.arch -t $(IMAGE_ARCH) .
-
 run-ubuntu:
 	docker run --rm -it $(IMAGE) /bin/bash
 
-run-arch:
-	docker run --rm -it $(IMAGE_ARCH) /bin/bash
-
 restart-ubuntu:
 	make build-ubuntu && make run-ubuntu
-
-restart-arch:
-	make build-arch && make run-arch
 
 stop:
 	docker kill $(IMAGE)
@@ -49,9 +39,3 @@ playbook-ubuntu:
 
 dry-run-ubuntu:
 	ansible-playbook $(PLAYBOOK) --ask-become-pass --check
-
-playbook-arch:
-	ansible-playbook arch-local.yml --ask-become-pass
-
-dry-run-arch:
-	ansible-playbook arch-local.yml --ask-become-pass --check

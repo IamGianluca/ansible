@@ -1,5 +1,5 @@
-# Install Node.js on all systems: nvm-based LTS on Debian/Ubuntu and Arch,
-# the Homebrew formula on macOS.
+# Install Node.js on all systems: nvm-based LTS on Debian/Ubuntu, the
+# Homebrew formula on macOS.
 #
 # nvm is the only Node.js on these hosts: it lives in ~/.nvm and puts itself
 # first on PATH from the shell profile, so every shell — and every tool it
@@ -101,7 +101,7 @@
             sed -i 's/^#\(prefix\|globalconfig\)=/\1=/' "{{ ansible_facts['env']['HOME'] }}/.npmrc"
           fi
       changed_when: false
-  when: ansible_facts['os_family'] in ["Debian", "Archlinux"]
+  when: ansible_facts['os_family'] == "Debian"
 
 - name: Install Node.js
   community.general.homebrew:
