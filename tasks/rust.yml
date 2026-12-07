@@ -1,8 +1,12 @@
-- name: Check if Cargo is installed
-  ansible.builtin.shell: command -v cargo
-  register: cargo_exists
-  changed_when: false  # This won't change the system
-  ignore_errors: yes
+# Install Rust through rustup. Check for the cargo binary itself rather than
+# `command -v cargo`: Ansible's PATH only has ~/.cargo/bin when the run
+# inherits it from a shell that sourced ~/.cargo/env (not under sudo, cron or
+# a fresh ansible-pull), and when it was missing the installer was downloaded
+# again on every run. The cargo tasks elsewhere call this path directly too.
+- name: Check whether Cargo is installed
+  ansible.builtin.stat:
+    path: "{{ ansible_facts['env']['HOME'] }}/.cargo/bin/cargo"
+  register: cargo_bin
   tags:
     - rust
     - rustup
@@ -12,19 +16,26 @@
     url: https://sh.rustup.rs
     dest: /tmp/rustup.sh
     mode: '0755'
-    force: yes
-  when: cargo_exists is failed
+    force: true
+  when: not cargo_bin.stat.exists
   tags:
     - rust
     - rustup
 
 - name: Install Rust and Cargo
-  ansible.builtin.shell: /tmp/rustup.sh -y
+  ansible.builtin.command: /tmp/rustup.sh -y
   args:
     creates: "{{ ansible_facts['env']['HOME'] }}/.cargo/bin/cargo"  # Ensures idempotence
-  register: rustup_result
-  when: cargo_exists is failed
+  when: not cargo_bin.stat.exists
   tags:
     - rust
     - rustup
 
+- name: Remove rustup installer
+  ansible.builtin.file:
+    path: /tmp/rustup.sh
+    state: absent
+  when: not cargo_bin.stat.exists
+  tags:
+    - rust
+    - rustup
