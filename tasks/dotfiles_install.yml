@@ -1,0 +1,19 @@
+# Run the dotfiles' dotbot installer. Shared by dotfiles_ssh.yml and
+# dotfiles_https.yml, which differ only in how they clone the repo.
+- name: Install dotfiles
+  ansible.builtin.command: ./install
+  args:
+    chdir: "{{ ansible_facts['env']['HOME'] }}/.dotfiles"
+  register: dotfiles_result
+  # Dotbot prints "All commands have been executed" whether or not anything
+  # changed, so the old check reported a change on every pass. These are the
+  # lines it only prints when it actually creates a link or removes a file.
+  changed_when: dotfiles_result.stdout is search('(?m)^\s*(Creating link|Creating directory|Removing) ')
+  # We need to ignore errors because the script returns exit code 1
+  # even when it completes most tasks successfully with only some links missing
+  failed_when: false
+
+- name: Display dotfiles installation results
+  ansible.builtin.debug:
+    msg: "{{ dotfiles_result.stdout_lines }}"
+  when: dotfiles_result.stdout is defined
