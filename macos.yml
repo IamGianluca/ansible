@@ -29,7 +29,7 @@
     - import_tasks: tasks/jujutsu.yml
     - import_tasks: tasks/hunk.yml
     - import_tasks: tasks/macos_neovim.yml
-    - import_tasks: tasks/macos_zsh.yml
+    - import_tasks: tasks/zsh.yml
     - import_tasks: tasks/nodejs.yml
     - import_tasks: tasks/python.yml
     - import_tasks: tasks/ssh_keygen.yml

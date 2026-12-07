@@ -1,9 +1,13 @@
+# zsh, oh-my-zsh, Powerlevel10k and the plugins the dotfiles' zshrc loads, on
+# Linux and macOS. macOS ships zsh as the default login shell, so only Linux
+# installs it and switches to it.
 - name: Install ZSH
   become: true
   apt:
     name: zsh
     state: present
     update_cache: yes
+  when: ansible_facts['os_family'] == "Debian"
   tags: 
     - zsh
     - packages
@@ -15,6 +19,7 @@
   register: user_passwd
   changed_when: false
   check_mode: false
+  when: ansible_facts['os_family'] == "Debian"
   tags:
     - zsh
     - shell
@@ -24,7 +29,9 @@
   user:
     name: "{{ ansible_facts['user_id'] }}"
     shell: /bin/zsh
-  when: user_passwd.stdout_lines[0].split(':')[6] != '/bin/zsh'
+  when:
+    - ansible_facts['os_family'] == "Debian"
+    - user_passwd.stdout_lines[0].split(':')[6] != '/bin/zsh'
   tags:
     - zsh
     - shell
@@ -47,6 +54,8 @@
     - zsh
     - oh-my-zsh
 
+# Without --unattended the installer prompts to change the login shell and
+# ends with `exec zsh -l`, which never returns under Ansible.
 - name: Install Oh-My-Zsh
   shell: "{{ ansible_facts['env']['HOME'] }}/.oh-my-zsh-installer --unattended"
   args:
@@ -58,8 +67,12 @@
 
 - name: Remove Oh-My-Zsh installer
   file:
-    path: "{{ ansible_facts['env']['HOME'] }}/.oh-my-zsh-installer"
+    path: "{{ item }}"
     state: absent
+  loop:
+    - "{{ ansible_facts['env']['HOME'] }}/.oh-my-zsh-installer"
+    # left behind by the old curl-to-file install on macOS
+    - "{{ ansible_facts['env']['HOME'] }}/.oh-my-installer"
   tags:
     - zsh
     - oh-my-zsh
