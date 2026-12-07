@@ -21,7 +21,7 @@ build-ubuntu:
 	docker build -t $(IMAGE) .
 
 run-ubuntu:
-	docker run --rm -it $(IMAGE) /bin/bash
+	docker run --rm -it --name $(IMAGE) $(IMAGE) /bin/bash
 
 restart-ubuntu:
 	make build-ubuntu && make run-ubuntu
