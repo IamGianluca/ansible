@@ -23,8 +23,10 @@
       if [ ! -d "{{ jj_repo_dest }}/.jj" ]; then
         if [ -d "{{ jj_repo_dest }}/.git" ]; then
           (cd "{{ jj_repo_dest }}" && "$JJ" git init --colocate >/dev/null)
+          echo "jj_repo: converted"
         else
           "$JJ" git clone "{{ jj_repo_url }}" "{{ jj_repo_dest }}" >/dev/null
+          echo "jj_repo: cloned"
         fi
       fi
   args:
@@ -32,7 +34,8 @@
     # Never run inside a jj repo: jj resolves the cwd's repo config even when
     # given another repo via -R. Playbook cwd is the ansible repo itself.
     chdir: /tmp
-  changed_when: false
+  register: jj_repo_clone
+  changed_when: "'jj_repo: ' in jj_repo_clone.stdout"
 
 - name: "Update jj repo: {{ jj_repo_url }}"
   ansible.builtin.shell:
@@ -52,10 +55,13 @@
       TIP=$("$JJ" -R "{{ jj_repo_dest }}" log -r "${BRANCH:-main}" --no-graph -T 'commit_id')
       if [ "$("$JJ" -R "{{ jj_repo_dest }}" log -r '@-' --no-graph -T 'commit_id')" != "$TIP" ]; then
         "$JJ" -R "{{ jj_repo_dest }}" new "${BRANCH:-main}" >/dev/null
+        echo "jj_repo: moved to ${BRANCH:-main}"
       fi
   args:
     executable: /bin/bash
     # Same as above: run outside any jj repo so -R is unambiguous.
     chdir: /tmp
-  changed_when: false
+  register: jj_repo_pull
+  # A fetch alone changes nothing on disk; report only a working copy move.
+  changed_when: "'jj_repo: ' in jj_repo_pull.stdout"
   when: jj_repo_update | default(true)
