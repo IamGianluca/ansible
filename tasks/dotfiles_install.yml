@@ -9,9 +9,14 @@
   # changed, so the old check reported a change on every pass. These are the
   # lines it only prints when it actually creates a link or removes a file.
   changed_when: dotfiles_result.stdout is search('(?m)^\s*(Creating link|Creating directory|Removing) ')
-  # We need to ignore errors because the script returns exit code 1
-  # even when it completes most tasks successfully with only some links missing
-  failed_when: false
+  # Dotbot exits 1 when any single link fails, which is expected here: links
+  # into clones a playbook does not make (the dwm ones in a container) have
+  # nowhere to go. It then ends with the line below. Exit 1 without it means
+  # dotbot never ran its tasks (the submodule update failed, the config did
+  # not parse, it crashed), and that should fail the play.
+  failed_when:
+    - dotfiles_result.rc != 0
+    - "'Some tasks were not executed successfully' not in dotfiles_result.stdout"
 
 - name: Display dotfiles installation results
   ansible.builtin.debug:
