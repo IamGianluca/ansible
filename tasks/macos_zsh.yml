@@ -1,16 +1,31 @@
 - name: Check if .oh-my-zsh directory exists
-  stat:
-   path: "{{ lookup('env', 'HOME') }}/.oh-my-zsh/"
-  register: my_folder
+  ansible.builtin.stat:
+    path: "{{ lookup('env', 'HOME') }}/.oh-my-zsh/"
+  register: oh_my_zsh_dir
 
-- name: Echo if directory already existed
-  debug:
-    msg: "The oh-my-zsh directory already exist"
-  when: my_folder.stat.exists
+- name: Download Oh-My-Zsh installer
+  ansible.builtin.get_url:
+    url: https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh
+    dest: "{{ lookup('env', 'HOME') }}/.oh-my-zsh-installer"
+    mode: '0755'
+  when: not oh_my_zsh_dir.stat.exists
 
-- name: Install Oh-My-Zsh if .oh-my-zsh directory does not exist
-  shell: curl -L https://raw.github.com/robbyrussell/oh-my-zsh/master/tools/install.sh > ~/.oh-my-installer && chmod +x ~/.oh-my-installer && ~/.oh-my-installer
-  when: my_folder.stat.exists == false
+# Without --unattended the installer prompts to change the login shell and
+# ends with `exec zsh -l`, which never returns under Ansible.
+- name: Install Oh-My-Zsh
+  ansible.builtin.command: "{{ lookup('env', 'HOME') }}/.oh-my-zsh-installer --unattended"
+  args:
+    creates: "{{ lookup('env', 'HOME') }}/.oh-my-zsh"
+  when: not oh_my_zsh_dir.stat.exists
+
+- name: Remove Oh-My-Zsh installer
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ lookup('env', 'HOME') }}/.oh-my-zsh-installer"
+    # left behind by the earlier curl-to-file install
+    - "{{ lookup('env', 'HOME') }}/.oh-my-installer"
 
 - name: Install powerlevel10k
   ansible.builtin.include_tasks: jj_repo.yml
