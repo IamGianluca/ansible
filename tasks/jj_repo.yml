@@ -5,7 +5,8 @@
 #   which imports the whole history without re-cloning
 # - Update (jj_repo_update, default true): fetch, then move the working copy
 #   to the remote's default branch (like git's fast-forward pull; the branch
-#   name comes from origin/HEAD so it also works for `master` repos). The move
+#   name comes from origin/HEAD or jj's trunk() so it also works for
+#   `master` repos). The move
 #   only happens when the branch actually moved, so an idle run leaves local
 #   overrides in place instead of resetting them every time.
 #
@@ -43,7 +44,13 @@
       set -e
       JJ=$(command -v jj || echo "{{ ansible_facts['user_dir'] }}/.cargo/bin/jj")
       "$JJ" -R "{{ jj_repo_dest }}" git fetch >/dev/null
-      BRANCH=$(git -C "{{ jj_repo_dest }}" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##')
+      # git clones carry the remote's default branch as origin/HEAD. `jj git
+      # clone` does not create that ref; it records the branch as the repo's
+      # trunk() alias instead (e.g. "master@origin"), so fall back to that.
+      BRANCH=$(git -C "{{ jj_repo_dest }}" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##' || true)
+      if [ -z "$BRANCH" ]; then
+        BRANCH=$("$JJ" -R "{{ jj_repo_dest }}" config get 'revset-aliases."trunk()"' 2>/dev/null | sed -n 's/@origin$//p' || true)
+      fi
       # Converted repos have untracked bookmarks; fetch would not move them.
       # Tracking makes future fetches fast-forward the local bookmark.
       "$JJ" -R "{{ jj_repo_dest }}" bookmark track "${BRANCH:-main}" --remote=origin >/dev/null 2>&1
