@@ -15,11 +15,40 @@
 # dotfiles repo) should set jj_repo_update: false.
 #
 # Required vars: jj_repo_url, jj_repo_dest
+
+# Resolve jj once per host. Ansible's PATH often lacks the Homebrew prefixes
+# (see macos.yml), and jj comes from Homebrew on macOS and rustup on Linux.
+- name: Find jj
+  ansible.builtin.shell:
+    cmd: |
+      for candidate in "$(command -v jj 2>/dev/null)" \
+                       /opt/homebrew/bin/jj \
+                       /usr/local/bin/jj \
+                       "{{ ansible_facts['user_dir'] }}/.cargo/bin/jj"; do
+        if [ -n "$candidate" ] && [ -x "$candidate" ]; then
+          echo "$candidate"
+          exit 0
+        fi
+      done
+      echo "jj is not installed (looked on PATH, Homebrew prefixes and ~/.cargo/bin)" >&2
+      exit 1
+  args:
+    executable: /bin/bash
+  register: jj_lookup
+  changed_when: false
+  check_mode: false
+  when: jj_cmd is not defined
+
+- name: Remember the jj path
+  ansible.builtin.set_fact:
+    jj_cmd: "{{ jj_lookup.stdout | trim }}"
+  when: jj_cmd is not defined
+
 - name: "Clone/convert jj repo: {{ jj_repo_url }}"
   ansible.builtin.shell:
     cmd: |
       set -e
-      JJ=$(command -v jj || echo "{{ ansible_facts['user_dir'] }}/.cargo/bin/jj")
+      JJ="{{ jj_cmd }}"
       if [ ! -d "{{ jj_repo_dest }}/.jj" ]; then
         if [ -d "{{ jj_repo_dest }}/.git" ]; then
           (cd "{{ jj_repo_dest }}" && "$JJ" git init --colocate >/dev/null)
@@ -41,7 +70,7 @@
   ansible.builtin.shell:
     cmd: |
       set -e
-      JJ=$(command -v jj || echo "{{ ansible_facts['user_dir'] }}/.cargo/bin/jj")
+      JJ="{{ jj_cmd }}"
       "$JJ" -R "{{ jj_repo_dest }}" git fetch >/dev/null
       # git clones carry the remote's default branch as origin/HEAD. `jj git
       # clone` does not create that ref; it records the branch as the repo's
