@@ -35,33 +35,29 @@
     update_cache: true
   register: nvidia_ctk_install
 
-# nvidia-ctk rewrites daemon.json on every run, so neither its exit code nor its
-# output says whether the runtime entry was new. Compare the file before and
-# after instead: that is both the honest change report and the signal Docker
-# needs to be restarted for the runtime to take effect.
-- name: Read Docker daemon config before configuring the NVIDIA runtime
-  become: true
-  ansible.builtin.stat:
-    path: /etc/docker/daemon.json
-  register: docker_daemon_before
-
+# nvidia-ctk rewrites daemon.json on every run, so its exit code says nothing
+# about whether the runtime entry was new. Compare the file before and after
+# inside the task and report the change from there; Docker then only restarts
+# when something actually changed.
 - name: Configure NVIDIA container runtime
   become: true
-  ansible.builtin.command: nvidia-ctk runtime configure --runtime=docker
-  changed_when: false  # reported by the comparison below
-
-- name: Read Docker daemon config after configuring the NVIDIA runtime
-  become: true
-  ansible.builtin.stat:
-    path: /etc/docker/daemon.json
-  register: docker_daemon_after
+  ansible.builtin.shell:
+    cmd: |
+      set -e
+      BEFORE=$(sha256sum /etc/docker/daemon.json 2>/dev/null || true)
+      nvidia-ctk runtime configure --runtime=docker >/dev/null
+      AFTER=$(sha256sum /etc/docker/daemon.json 2>/dev/null || true)
+      if [ "$BEFORE" != "$AFTER" ]; then
+        echo "nvidia_ctk: daemon.json changed"
+      fi
+  args:
+    executable: /bin/bash
+  register: nvidia_ctk_configure
+  changed_when: "'nvidia_ctk: daemon.json changed' in nvidia_ctk_configure.stdout"
 
 - name: Restart Docker
   become: true
   ansible.builtin.systemd:
     name: docker
     state: restarted
-  when: >-
-    nvidia_ctk_install is changed
-    or docker_daemon_before.stat.checksum | default('')
-       != docker_daemon_after.stat.checksum | default('')
+  when: nvidia_ctk_install is changed or nvidia_ctk_configure is changed
