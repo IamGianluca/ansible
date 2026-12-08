@@ -71,7 +71,7 @@
     state: absent
   loop:
     - "{{ ansible_facts['env']['HOME'] }}/.oh-my-zsh-installer"
-    # left behind by the old curl-to-file install on macOS
+    # left behind by the old curl-to-file installer (macOS and older Linux)
     - "{{ ansible_facts['env']['HOME'] }}/.oh-my-installer"
   tags:
     - zsh
