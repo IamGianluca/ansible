@@ -5,10 +5,9 @@
 #   which imports the whole history without re-cloning
 # - Update (jj_repo_update, default true): fetch, then move the working copy
 #   to the remote's default branch (like git's fast-forward pull; the branch
-#   name comes from origin/HEAD or jj's trunk() so it also works for
-#   `master` repos). The move
-#   only happens when the branch actually moved, so an idle run leaves local
-#   overrides in place instead of resetting them every time.
+#   name comes from origin/HEAD or jj's trunk() so it also works for `master`
+#   repos). The move only happens when the branch actually moved, so an idle
+#   run leaves local overrides in place instead of resetting them every time.
 #
 # Note: the update step resets the checked-out tree to the branch tip. WIP
 # and commits are always preserved in the repo's history (snapshot commits),
