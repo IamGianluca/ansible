@@ -34,22 +34,6 @@
     group: "{{ ansible_facts['user_id'] }}"
   loop: "{{ root_owned_builds.stdout_lines }}"
 
-# Compile as the user: make under become would leave root-owned objects in the
-# clone again. Only the copy into /usr/local/bin needs root.
-- name: Build dwm-flexipatch
-  ansible.builtin.command: make
-  args:
-    chdir: "{{ ansible_facts['user_dir'] }}/git/dwm-flexipatch"
-  register: dwm_build
-  changed_when: "'Nothing to be done' not in dwm_build.stdout"
-
-- name: Install dwm-flexipatch
-  become: true
-  ansible.builtin.command: make install
-  args:
-    chdir: "{{ ansible_facts['user_dir'] }}/git/dwm-flexipatch"
-  changed_when: dwm_build.changed
-
 # Ubuntu 24.04's sound server is PipeWire: pipewire-pulse serves PulseAudio
 # clients and WirePlumber ships wpctl, which the dwm volume keys and the
 # dwm_volume block call. Both come with the desktop install; listing them keeps
@@ -114,5 +98,5 @@
   # The repo tracks its own config.h; `jj new` restores the upstream file each
   # run, and the dotfiles install re-creates our config.h symlink afterwards.
 
-# We are building dwmblocks-async after having installed our 
-# dotfiles. See dwm_part2.yml playbook.
+# dwm-flexipatch and dwmblocks-async are built in dwm_part2.yml, after the
+# dotfiles install has linked our config.h into both clones.

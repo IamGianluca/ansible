@@ -1,9 +1,25 @@
-# Build dwmblocks-async after dotfiles installation
-# Rationale: dwmblocks-async ships with a default config.h file. Our dotfiles 
-# contain custom block configurations. By building dwmblocks-async after 
-# installing our dotfiles, we ensure that our custom blocks are incorporated 
-# into the build. This order prevents the default configuration from 
-# overriding our customized one.
+# Build dwm-flexipatch and dwmblocks-async after the dotfiles installation.
+# Both repos end up with a default config.h unless our dotfiles link is in
+# place: dwm-flexipatch's Makefile copies config.def.h, and a jj update of
+# dwmblocks-async restores its tracked upstream file. Building before that
+# step compiles the defaults; building after it picks up our configuration.
+#
+# Compile as the user: make under become would leave root-owned objects in the
+# clones again. Only the copy into /usr/local/bin needs root.
+- name: Build dwm-flexipatch
+  ansible.builtin.command: make
+  args:
+    chdir: "{{ ansible_facts['user_dir'] }}/git/dwm-flexipatch"
+  register: dwm_build
+  changed_when: "'Nothing to be done' not in dwm_build.stdout"
+
+- name: Install dwm-flexipatch
+  become: true
+  ansible.builtin.command: make install
+  args:
+    chdir: "{{ ansible_facts['user_dir'] }}/git/dwm-flexipatch"
+  changed_when: dwm_build.changed
+
 - name: Build dwmblocks-async
   ansible.builtin.command: make
   args:
